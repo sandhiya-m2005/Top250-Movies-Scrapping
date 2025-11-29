@@ -1,0 +1,62 @@
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.chrome.service import Service
+import pandas as pd
+import time
+
+# Setup driver
+options = webdriver.ChromeOptions()
+options.add_argument("--start-maximized")
+
+driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+
+url = "https://www.imdb.com/chart/top/"
+driver.get(url)
+
+time.sleep(3)
+
+# IMDb changed HTML → using stable selectors
+movie_rows = driver.find_elements(By.CSS_SELECTOR, "li.ipc-metadata-list-summary-item")
+
+print(f"Found {len(movie_rows)} movies")
+
+ranks, titles, years, ratings, urls = [], [], [], [], []
+
+for i, movie in enumerate(movie_rows, start=1):
+
+    # Rank (we manually track it because IMDb removed it from HTML)
+    rank = i
+
+    # Title
+    title = movie.find_element(By.CSS_SELECTOR, "h3").text
+
+    # Year
+    year = movie.find_elements(By.CSS_SELECTOR, "span.cli-title-metadata-item")[0].text
+
+    # IMDb Rating
+    rating = movie.find_element(By.CSS_SELECTOR, "span.ipc-rating-star--rating").text
+
+    # Movie URL
+    link = movie.find_element(By.TAG_NAME, "a").get_attribute("href")
+
+    ranks.append(rank)
+    titles.append(title)
+    years.append(year)
+    ratings.append(rating)
+    urls.append(link)
+
+# Create CSV
+df = pd.DataFrame({
+    "Rank": ranks,
+    "Title": titles,
+    "Year": years,
+    "IMDb Rating": ratings,
+    "Movie URL": urls
+})
+
+df.to_csv("imdb_top_250.csv", index=False, encoding="utf-8")
+
+print("CSV file created successfully: imdb_top_250.csv")
+
+driver.quit()
